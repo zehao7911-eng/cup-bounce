@@ -13,9 +13,9 @@ export class DaylightPostFX {
 
     const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
-    // Crisp daylight bloom threshold so white cup rims & ping-pong ball NEVER get milky halos!
+    // Razor-sharp daylight threshold: white cup rims stay 100% crisp while fireworks, gold flashes & fireballs radiate!
     this.brightMat = new THREE.ShaderMaterial({
-      uniforms: { tScene: { value: null }, uThresh: { value: 1.55 } },
+      uniforms: { tScene: { value: null }, uThresh: { value: 1.48 } },
       vertexShader: vs,
       fragmentShader: `
         uniform sampler2D tScene;
@@ -24,7 +24,7 @@ export class DaylightPostFX {
         void main() {
           vec3 c = texture2D(tScene, vUv).rgb;
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-          gl_FragColor = vec4(c * smoothstep(uThresh, uThresh + 0.45, lum), 1.0);
+          gl_FragColor = vec4(c * smoothstep(uThresh, uThresh + 0.42, lum), 1.0);
         }
       `,
     });
@@ -51,9 +51,10 @@ export class DaylightPostFX {
       uniforms: {
         tScene: { value: null },
         tBloom: { value: null },
-        uBloom: { value: 0.28 },
+        uBloom: { value: 0.22 },
         uFire: { value: 0 },
         uSplash: { value: 0 },
+        uGold: { value: 0 },
       },
       vertexShader: vs,
       fragmentShader: `
@@ -62,6 +63,7 @@ export class DaylightPostFX {
         uniform float uBloom;
         uniform float uFire;
         uniform float uSplash;
+        uniform float uGold;
         varying vec2 vUv;
 
         vec3 aces(vec3 x) {
@@ -72,14 +74,16 @@ export class DaylightPostFX {
         void main() {
           vec3 col = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
           vec2 d = vUv - 0.5;
-          float edge = smoothstep(0.28, 0.80, length(d));
+          float edge = smoothstep(0.24, 0.80, length(d));
 
-          col += vec3(0.45, 0.24, 0.05) * uFire * (0.20 + edge * 0.80);
-          col += vec3(0.10, 0.36, 0.42) * uSplash * edge * 0.48;
+          // Golden jackpot glow, Fire-Streak amber border, Cyan Swat/Splash energy flash!
+          col += vec3(0.55, 0.38, 0.06) * uGold * (0.24 + edge * 0.76);
+          col += vec3(0.52, 0.22, 0.04) * uFire * (0.16 + edge * 0.84);
+          col += vec3(0.08, 0.42, 0.52) * uSplash * edge * 0.58;
 
-          float vig = 1.0 - dot(d * 0.90, d * 0.90) * 0.18;
+          float vig = 1.0 - dot(d * 0.88, d * 0.88) * 0.16;
           col *= vig;
-          col = aces(col * 1.02);
+          col = aces(col * 1.03);
           col = pow(col, vec3(1.0 / 2.2));
           gl_FragColor = vec4(col, 1.0);
         }
@@ -128,9 +132,10 @@ export class DaylightPostFX {
     const u = this.compMat.uniforms;
     u.tScene.value = this.sceneRT.texture;
     u.tBloom.value = this.bloomA.texture;
-    u.uBloom.value = reduced ? 0 : 0.16;
+    u.uBloom.value = reduced ? 0 : 0.22;
     u.uFire.value = fx.fire;
     u.uSplash.value = fx.splash;
+    u.uGold.value = fx.gold;
     r.setRenderTarget(null);
     r.render(this.postScene, this.orthoCam);
   }
