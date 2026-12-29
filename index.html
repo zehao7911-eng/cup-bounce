@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#4ca6f2" />
+  <title>CUP BOUNCE! — 3D Rooftop Party Pong</title>
+  <link rel="stylesheet" href="./css/style.css?v=2" />
+</head>
+<body>
+  <main id="portrait-stage" aria-label="Cup Bounce 3D Rooftop Party Pong">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- TOP HUD: Mode Switch, Score & Fire Streak, Sound -->
+    <header id="hud-top">
+      <button id="mode-btn" class="hud-pill mode-btn" type="button" aria-label="Switch Game Mode">
+        <span class="mode-dot"></span>
+        <span id="mode-label">VS AI</span>
+      </button>
+
+      <div id="score-pill" class="hud-pill score-pill">
+        <span class="star-ico">★</span>
+        <span id="score-val">0</span>
+        <span id="fire-tag" class="fire-tag hidden">🔥 ON FIRE</span>
+      </div>
+
+      <button id="sound-btn" class="hud-pill icon-btn" type="button" aria-label="Toggle Sound" aria-pressed="true">
+        <svg id="sound-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/></svg>
+      </button>
+    </header>
+
+    <!-- CUP SCOREBOARD STRIP -->
+    <section id="cup-bar" aria-live="polite">
+      <div id="p1-card" class="cup-card active">
+        <span class="cup-dot blue"></span>
+        <span id="p1-label">YOU</span>
+        <strong id="p1-cups">6</strong>
+      </div>
+
+      <div id="turn-badge" class="turn-badge">YOUR SHOT</div>
+
+      <div id="p2-card" class="cup-card">
+        <strong id="p2-cups">6</strong>
+        <span id="p2-label">ALEX</span>
+        <span class="cup-dot red"></span>
+      </div>
+    </section>
+
+    <!-- REWARD BANNERS, SWAT BUTTON & CALLOUTS -->
+    <div id="reward-layer" aria-live="polite"></div>
+    <div id="callout" class="hidden" aria-live="assertive"></div>
+
+    <button id="swat-btn" class="hidden" type="button" aria-label="Swat Rival Bounce Shot">
+      ✋ TAP TO SWAT!!
+    </button>
+
+    <!-- SLIM BOTTOM SHOT STYLE TOGGLE & LIVE COACH -->
+    <footer id="bottom-dock">
+      <div id="coach-pill" aria-live="polite">
+        <span class="coach-dot"></span>
+        <span id="coach-text">DRAG DOWN &amp; RELEASE TO SINK RED CUPS!</span>
+      </div>
+
+      <div class="shot-tabs" role="radiogroup" aria-label="Shot Arc Type">
+        <button class="shot-btn active" data-shot="lob" type="button">
+          <span class="s-ico">🎯</span>
+          <span>DIRECT ARC</span>
+        </button>
+        <button class="shot-btn" data-shot="bounce" type="button">
+          <span class="s-ico">⚡</span>
+          <span>BOUNCE ×2</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- CHAMPION TROPHY OVERLAY -->
+    <section id="result-panel" class="hidden" aria-label="Match Results">
+      <div class="result-card">
+        <div id="result-emblem" class="result-emblem">🏆</div>
+        <h1 id="result-title">ROOFTOP CHAMP!</h1>
+        <p id="result-sub">ALL 6 RED CUPS CLEARED!</p>
+
+        <div class="stat-row">
+          <div class="stat-box">
+            <span class="stat-k">SCORE</span>
+            <strong id="res-score">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-k">SINKS</span>
+            <strong id="res-sinks">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-k">SWATS</span>
+            <strong id="res-swats">0</strong>
+          </div>
+        </div>
+
+        <button id="replay-btn" type="button">PLAY AGAIN</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./js/main.js?v=2"></script>
+</body>
+</html>
