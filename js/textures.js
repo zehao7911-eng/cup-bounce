@@ -24,7 +24,7 @@ function hash(n) {
   return s - Math.floor(s);
 }
 
-// Bright, Crisp Sunlit California Rooftop Studio PMREM Reflection Map (Apple Arcade / Nintendo clean look!)
+// Vibrant Mediterranean Rooftop Studio PMREM Map
 function createRooftopEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
@@ -37,9 +37,9 @@ function createRooftopEnvMap(renderer) {
       varying vec3 vP;
       void main() {
         float h = clamp(vP.y * 0.5 + 0.5, 0.0, 1.0);
-        vec3 ground = vec3(0.76, 0.68, 0.58);
-        vec3 hor = vec3(0.86, 0.94, 1.00);
-        vec3 top = vec3(0.28, 0.62, 0.96);
+        vec3 ground = vec3(0.45, 0.52, 0.56);
+        vec3 hor = vec3(0.75, 0.88, 0.96);
+        vec3 top = vec3(0.14, 0.46, 0.88);
         vec3 col = mix(ground, hor, smoothstep(0.42, 0.54, h));
         col = mix(col, top, smoothstep(0.54, 0.94, h));
         gl_FragColor = vec4(col, 1.0);
@@ -48,11 +48,10 @@ function createRooftopEnvMap(renderer) {
   });
   s.add(new THREE.Mesh(new THREE.SphereGeometry(28, 28, 16), skyMat));
 
-  // Clean sunlit studio softboxes so glossy cups & ping-pong balls get crisp modern catchlights!
   const panels = [
-    { pos: [10, 12, 8], size: [10, 8], color: '#ffffff', mult: 2.6 },
-    { pos: [-11, 10, 4], size: [9, 7], color: '#d4f2ff', mult: 1.9 },
-    { pos: [0, 14, -10], size: [12, 8], color: '#fff2d8', mult: 1.8 },
+    { pos: [10, 12, 8], size: [10, 8], color: '#fff8ea', mult: 2.5 },
+    { pos: [-11, 10, 4], size: [9, 7], color: '#b4ecff', mult: 1.9 },
+    { pos: [0, 14, -10], size: [12, 8], color: '#ffe8c2', mult: 2.0 },
   ];
   for (const p of panels) {
     const col = new THREE.Color(p.color).multiplyScalar(p.mult);
@@ -70,109 +69,151 @@ function createRooftopEnvMap(renderer) {
   return rt.texture;
 }
 
-// Clean Scandinavian Pale Birch / Modern Designer Party Pong Tabletop with Crisp Court Lines!
+// Designer Scandinavian White-Oak & Rich Mediterranean-Teal Party Pong Court Texture (with Golden Bounce Star!)
 function createPongTableTex() {
-  const W = 512;
-  const H = 1024;
+  const W = 1024;
+  const H = 2048;
   const c = makeCanvas(W, H);
   const g = c.getContext('2d');
   const b = makeCanvas(W, H);
   const bg = b.getContext('2d');
 
-  // Fresh modern teal-slate designer court surface framed by warm birch wood border!
-  g.fillStyle = '#e7c496';
+  // Warm pale Scandinavian oak border with authentic subtle woodgrain
+  g.fillStyle = '#e8c494';
   g.fillRect(0, 0, W, H);
-  bg.fillStyle = '#808080';
+  bg.fillStyle = '#828282';
   bg.fillRect(0, 0, W, H);
-
-  // Subtle pale birch woodgrain along outer frame
-  for (let i = 0; i < 60; i++) {
-    const x = (i / 60) * W;
-    g.strokeStyle = i % 2 ? 'rgba(176, 124, 72, 0.18)' : 'rgba(255, 244, 224, 0.22)';
-    g.lineWidth = 3;
+  for (let i = 0; i < 110; i++) {
+    const x = (i / 110) * W;
+    g.strokeStyle = i % 2 ? 'rgba(166, 112, 60, 0.20)' : 'rgba(255, 246, 228, 0.25)';
+    g.lineWidth = 4;
     g.beginPath();
     g.moveTo(x, 0);
-    g.lineTo(x + (hash(i) - 0.5) * 14, H);
+    g.bezierCurveTo(x + (hash(i) - 0.5) * 26, H * 0.35, x - (hash(i + 5) - 0.5) * 26, H * 0.7, x, H);
     g.stroke();
   }
 
-  // Crisp inset matte Mediterranean-teal tabletop court (rich deep contrast for white ball & red/blue cups!)
-  const pad = 28;
+  // Rich Matte Coastal-Teal Court Surface (high-contrast runway for glossy red/blue/gold cups!)
+  const pad = 54;
   const grad = g.createLinearGradient(0, pad, 0, H - pad);
-  grad.addColorStop(0, '#126e82');
-  grad.addColorStop(0.5, '#188296');
-  grad.addColorStop(1, '#106276');
+  grad.addColorStop(0, '#0d5e74');
+  grad.addColorStop(0.5, '#13788e');
+  grad.addColorStop(1, '#0b546a');
   g.fillStyle = grad;
   g.beginPath();
-  g.roundRect(pad, pad, W - pad * 2, H - pad * 2, 18);
+  g.roundRect(pad, pad, W - pad * 2, H - pad * 2, 34);
   g.fill();
 
-  // Crisp bright white athletic court markings & center circle!
-  g.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-  g.lineWidth = 6;
+  // Subtle woven satin diagonal texture across court
+  g.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+  g.lineWidth = 2;
+  for (let y = pad; y < H - pad; y += 22) {
+    g.beginPath();
+    g.moveTo(pad, y);
+    g.lineTo(W - pad, y);
+    g.stroke();
+  }
+
+  // Crisp bright ivory athletic border + double accent inset
+  g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  g.lineWidth = 11;
   g.beginPath();
-  g.roundRect(pad + 14, pad + 14, W - (pad + 14) * 2, H - (pad + 14) * 2, 10);
+  g.roundRect(pad + 26, pad + 26, W - (pad + 26) * 2, H - (pad + 26) * 2, 18);
   g.stroke();
 
-  // Center line & bounce-zone diamond ring!
-  g.beginPath();
-  g.moveTo(pad + 14, H / 2);
-  g.lineTo(W - pad - 14, H / 2);
-  g.stroke();
-
-  g.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  g.beginPath();
-  g.arc(W / 2, H / 2, 68, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-
-  // Subtle dashed bounce target arc on mid-court so players naturally discover BOUNCE SHOTS!
-  g.save();
-  g.setLineDash([12, 10]);
-  g.strokeStyle = 'rgba(255, 232, 126, 0.65)';
+  g.strokeStyle = 'rgba(255, 226, 128, 0.38)';
   g.lineWidth = 4;
   g.beginPath();
-  g.arc(W / 2, H / 2, 102, 0, Math.PI * 2);
+  g.roundRect(pad + 44, pad + 44, W - (pad + 44) * 2, H - (pad + 44) * 2, 12);
+  g.stroke();
+
+  // Center court line & Radiant Golden Bounce-Zone Target Medallion!
+  g.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  g.lineWidth = 10;
+  g.beginPath();
+  g.moveTo(pad + 26, H / 2);
+  g.lineTo(W - pad - 26, H / 2);
+  g.stroke();
+
+  // Glowing soft turquoise center disc
+  const cRad = g.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 210);
+  cRad.addColorStop(0, 'rgba(255, 232, 118, 0.30)');
+  cRad.addColorStop(0.6, 'rgba(92, 240, 236, 0.14)');
+  cRad.addColorStop(1, 'rgba(92, 240, 236, 0)');
+  g.fillStyle = cRad;
+  g.beginPath();
+  g.arc(W / 2, H / 2, 210, 0, Math.PI * 2);
+  g.fill();
+
+  g.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+  g.lineWidth = 10;
+  g.beginPath();
+  g.arc(W / 2, H / 2, 134, 0, Math.PI * 2);
+  g.stroke();
+
+  // Golden Dashed Bounce-Zone Ring + Crisp Central Star Emblem
+  g.save();
+  g.setLineDash([22, 18]);
+  g.strokeStyle = 'rgba(255, 218, 84, 0.86)';
+  g.lineWidth = 8;
+  g.beginPath();
+  g.arc(W / 2, H / 2, 198, 0, Math.PI * 2);
   g.stroke();
   g.restore();
 
-  // Subtle triangle cup-rack placement guides at both ends
-  g.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  g.lineWidth = 3;
-  [[W / 2, 178, 1], [W / 2, H - 178, -1]].forEach(([cx, cy, dir]) => {
+  // Center Star inside circle
+  g.fillStyle = 'rgba(255, 236, 148, 0.45)';
+  g.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const r = k % 2 === 0 ? 58 : 26;
+    const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+    if (k === 0) g.moveTo(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
+    else g.lineTo(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fill();
+
+  // Subtle geometric cup rack triangles at both ends
+  g.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  g.lineWidth = 6;
+  [[W / 2, 355, 1], [W / 2, H - 355, -1]].forEach(([cx, cy, dir]) => {
     g.beginPath();
-    g.moveTo(cx, cy + dir * 108);
-    g.lineTo(cx - 115, cy - dir * 82);
-    g.lineTo(cx + 115, cy - dir * 82);
+    g.moveTo(cx, cy + dir * 215);
+    g.lineTo(cx - 228, cy - dir * 162);
+    g.lineTo(cx + 228, cy - dir * 162);
     g.closePath();
     g.stroke();
   });
 
+  // Subtle recessed court bevel bump
+  bg.strokeStyle = '#383838';
+  bg.lineWidth = 10;
+  bg.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+
   return { map: toTex(c), bumpMap: toTex(b, { srgb: false }) };
 }
 
-// Warm Sunlit Pale-Birch Deck Wood Texture for Rooftop Terrace Floor
 function createDeckWoodTex() {
   const S = 512;
   const c = makeCanvas(S, S);
   const g = c.getContext('2d');
-  g.fillStyle = '#e5c49b';
+  g.fillStyle = '#e5c192';
   g.fillRect(0, 0, S, S);
   for (let row = 0; row < 6; row++) {
     const y = (row / 6) * S;
-    const shade = (hash(row * 17) - 0.5) * 14;
-    g.fillStyle = `rgb(${226 + shade}, ${192 + shade * 0.8}, ${148 + shade * 0.6})`;
+    const shade = (hash(row * 17) - 0.5) * 16;
+    g.fillStyle = `rgb(${224 + shade}, ${188 + shade * 0.8}, ${142 + shade * 0.6})`;
     g.fillRect(0, y + 2, S, S / 6 - 4);
-    g.fillStyle = 'rgba(132, 86, 48, 0.30)';
+    g.fillStyle = 'rgba(128, 82, 44, 0.34)';
     g.fillRect(0, y, S, 3);
   }
   return toTex(c, { repeat: [4, 4] });
 }
 
-// Glossy Ribbed Party Cup Texture (Iconic Red Solo / Cobalt Blue / Golden Star Cup!)
+// High-Craft Glossy Ribbed Party Cup Texture with Subtle Condensation Sparkle & Gold Star Badge!
 function createCupTex(topCol, midCol, botCol, isGold = false) {
-  const W = 256;
-  const H = 256;
+  const W = 512;
+  const H = 512;
   const c = makeCanvas(W, H);
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, H);
@@ -182,45 +223,62 @@ function createCupTex(topCol, midCol, botCol, isGold = false) {
   g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
 
-  // Authentic molded horizontal grip ribs!
-  [44, 62, 134, 152, 170].forEach((y) => {
-    g.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    g.fillRect(0, y, W, 5);
-    g.fillStyle = 'rgba(0, 0, 0, 0.14)';
-    g.fillRect(0, y + 5, W, 4);
+  // Authentic molded horizontal grip ribs
+  [84, 118, 266, 302, 338].forEach((y) => {
+    g.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    g.fillRect(0, y, W, 9);
+    g.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    g.fillRect(0, y + 9, W, 7);
   });
 
+  // Subtle chilled condensation droplets across the plastic cup!
+  for (let i = 0; i < 65; i++) {
+    const x = hash(i * 7) * W;
+    const y = 70 + hash(i * 13) * 340;
+    const r = 2 + hash(i * 19) * 3.5;
+    g.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
   if (isGold) {
-    // Crisp white-gold star emblem around Golden Bonus Cup!
-    [64, 192].forEach((cx) => {
-      g.fillStyle = '#fff9d6';
+    [128, 384].forEach((cx) => {
+      g.fillStyle = '#fff9d8';
+      g.strokeStyle = '#9e5406';
+      g.lineWidth = 4;
       g.beginPath();
       for (let k = 0; k < 10; k++) {
-        const r = k % 2 === 0 ? 28 : 12;
+        const r = k % 2 === 0 ? 54 : 24;
         const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
-        if (k === 0) g.moveTo(cx + Math.cos(a) * r, 102 + Math.sin(a) * r);
-        else g.lineTo(cx + Math.cos(a) * r, 102 + Math.sin(a) * r);
+        if (k === 0) g.moveTo(cx + Math.cos(a) * r, 200 + Math.sin(a) * r);
+        else g.lineTo(cx + Math.cos(a) * r, 200 + Math.sin(a) * r);
       }
       g.closePath();
       g.fill();
+      g.stroke();
     });
   }
   return toTex(c);
 }
 
-// Crisp Glossy Tournament Ping-Pong Ball with Iconic Coral-Orange Ring & 3-Star Stamp
+// Crisp Tournament Ping-Pong Ball with Coral-Orange Equatorial Stripe & 3-Star Graphic
 function createBallTex() {
   const S = 256;
   const c = makeCanvas(S, S);
   const g = c.getContext('2d');
-  g.fillStyle = '#fff9eb';
+  g.fillStyle = '#fffaf2';
   g.fillRect(0, 0, S, S);
-  g.fillStyle = '#ff6a28';
-  g.fillRect(0, 114, S, 28);
+  g.fillStyle = '#ff5422';
+  g.fillRect(0, 104, S, 48);
+  g.fillStyle = '#ffe052';
+  g.fillRect(0, 100, S, 5);
+  g.fillRect(0, 151, S, 5);
   g.fillStyle = '#ffffff';
   g.font = 'bold 20px sans-serif';
   g.textAlign = 'center';
-  g.fillText('★★★', 128, 135);
+  g.fillText('★★★', 64, 136);
+  g.fillText('★★★', 192, 136);
   return toTex(c);
 }
 
@@ -239,7 +297,7 @@ function createSparkTex() {
   const g = c.getContext('2d');
   const rad = g.createRadialGradient(32, 32, 0, 32, 32, 28);
   rad.addColorStop(0, 'rgba(255,255,255,1)');
-  rad.addColorStop(0.3, 'rgba(255,244,180,0.6)');
+  rad.addColorStop(0.3, 'rgba(255,244,180,0.65)');
   rad.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = rad;
   g.fillRect(0, 0, 64, 64);
@@ -257,12 +315,12 @@ export function createBounceTextures(renderer) {
     env: createRooftopEnvMap(renderer),
     table: createPongTableTex(),
     deck: createDeckWoodTex(),
-    cupRed: createCupTex('#f42c44', '#d4122c', '#9c0a1e', false),
-    cupBlue: createCupTex('#2888ff', '#1260d8', '#0a3ea0', false),
-    cupGold: createCupTex('#ffcf32', '#ea9612', '#b86806', true),
+    cupRed: createCupTex('#f82844', '#d60e2a', '#98081c', false),
+    cupBlue: createCupTex('#2688ff', '#0f5cd8', '#083a9e', false),
+    cupGold: createCupTex('#ffd438', '#ee9410', '#b86204', true),
     ball: createBallTex(),
     glow: createRadialTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,245,210,0.55)'], [1, 'rgba(255,255,255,0)']]),
-    drop: createRadialTex([[0, 'rgba(255,255,255,0.95)'], [0.6, 'rgba(220,250,255,0.55)'], [1, 'rgba(220,250,255,0)']]),
+    drop: createRadialTex([[0, 'rgba(255,255,255,0.98)'], [0.55, 'rgba(210,250,255,0.62)'], [1, 'rgba(210,250,255,0)']]),
     spark: createSparkTex(),
   };
 }
