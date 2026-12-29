@@ -1,9 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createBounceTextures } from './textures.js?v=2';
-import { DaylightPostFX } from './postfx.js?v=2';
-import { BounceAudio } from './audio.js?v=2';
-import { TABLE_Y, TABLE_W, TABLE_L, GRAVITY, RooftopScene } from './rooftop.js?v=2';
-import { CUP_H, CupRackManager } from './cups.js?v=2';
+import { createBounceTextures } from './textures.js?v=3';
+import { DaylightPostFX } from './postfx.js?v=3';
+import { BounceAudio } from './audio.js?v=3';
+import { TABLE_Y, TABLE_W, TABLE_L, GRAVITY, RooftopScene } from './rooftop.js?v=3';
+import { CUP_H, CupRackManager } from './cups.js?v=3';
 
 const BALL_R = 0.125;
 
@@ -25,6 +25,10 @@ const p2Label = document.getElementById('p2-label');
 const p1CupsEl = document.getElementById('p1-cups');
 const p2CupsEl = document.getElementById('p2-cups');
 const turnBadge = document.getElementById('turn-badge');
+const feverBar = document.getElementById('fever-bar');
+const feverPip1 = document.getElementById('fp-1');
+const feverPip2 = document.getElementById('fp-2');
+const feverLabel = document.getElementById('fever-label');
 const rewardLayer = document.getElementById('reward-layer');
 const calloutEl = document.getElementById('callout');
 const swatBtn = document.getElementById('swat-btn');
@@ -32,7 +36,9 @@ const coachText = document.getElementById('coach-text');
 const shotBtns = [...document.querySelectorAll('.shot-btn')];
 const resultPanel = document.getElementById('result-panel');
 const resultEmblem = document.getElementById('result-emblem');
+const resultStars = [...document.querySelectorAll('.res-star')];
 const resultTitle = document.getElementById('result-title');
+const resultMvp = document.getElementById('result-mvp');
 const resultSub = document.getElementById('result-sub');
 const resScore = document.getElementById('res-score');
 const resSinks = document.getElementById('res-sinks');
@@ -48,7 +54,7 @@ renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#388ee6');
+scene.background = new THREE.Color('#2d84e4');
 
 const camera = new THREE.PerspectiveCamera(44, 9 / 16, 0.1, 90);
 const tex = createBounceTextures(renderer);
@@ -58,16 +64,16 @@ const cups = new CupRackManager(rooftop.root, tex);
 const postfx = new DaylightPostFX(renderer, 390, 694);
 const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Glossy 3-Star Ping-Pong Ball Mesh + Ground Contact Shadow!
-const ballMatNormal = new THREE.MeshPhysicalMaterial({ map: tex.ball, color: '#ffffff', roughness: 0.18, clearcoat: 0.9, envMapIntensity: 0.95 });
-const ballMatFire = new THREE.MeshPhysicalMaterial({ color: '#ffae28', emissive: '#ff4e14', emissiveIntensity: 1.5, roughness: 0.14 });
-const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 18), ballMatNormal);
+// Glossy 3-Star Tournament Ping-Pong Ball Mesh + Contact Shadow
+const ballMatNormal = new THREE.MeshPhysicalMaterial({ map: tex.ball, color: '#ffffff', roughness: 0.16, clearcoat: 0.94, envMapIntensity: 1.0 });
+const ballMatFire = new THREE.MeshPhysicalMaterial({ color: '#ffae28', emissive: '#ff4e14', emissiveIntensity: 1.65, roughness: 0.12 });
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 26, 20), ballMatNormal);
 ballMesh.castShadow = true;
 rooftop.root.add(ballMesh);
 
 const ballShadow = new THREE.Mesh(
   new THREE.CircleGeometry(BALL_R * 1.45, 20),
-  new THREE.MeshBasicMaterial({ map: tex.glow, color: '#0c3a44', transparent: true, opacity: 0.36, depthWrite: false })
+  new THREE.MeshBasicMaterial({ map: tex.glow, color: '#08323e', transparent: true, opacity: 0.38, depthWrite: false })
 );
 ballShadow.rotation.x = -Math.PI / 2;
 ballShadow.position.y = TABLE_Y + 0.012;
@@ -75,40 +81,52 @@ rooftop.root.add(ballShadow);
 
 // -------- CAMERA & GAME STATE --------
 const cam = {
-  sideAngle: 0,       // 0 = P1 side (+Z looking -Z), PI = P2 side (-Z looking +Z)
+  sideAngle: 0,
   targetAngle: 0,
   dist: 9.8,
   height: 4.85,
   shake: 0,
+  zoom: 0,
+  focus: new THREE.Vector3(),
 };
 
 const state = {
-  mode: 'ai',         // 'ai' (VS ALEX) | '2p' (2P PARTY PASS & PLAY)
-  turn: 0,            // 0 = YOU / P1, 1 = ALEX AI / P2
-  shotStyle: 'lob',   // 'lob' (Direct Arc) | 'bounce' (Bounce ×2!)
-  phase: 'aim',       // 'aim' | 'flying' | 'aiThink' | 'ended'
+  mode: 'ai',
+  turn: 0,
+  shotStyle: 'lob',
+  phase: 'aim',
   score: 0,
   displayScore: 0,
   streak: [0, 0],
+  bestStreak: 0,
   sinks: 0,
   swats: 0,
-  fx: { fire: 0, splash: 0 },
+  bounceSinks: 0,
+  goldSunk: false,
+  hitStop: 0,
+  ballSquash: 0,
+  fx: { fire: 0, splash: 0, gold: 0 },
   ball: {
     pos: new THREE.Vector3(0, 1.35, 4.35),
     vel: new THREE.Vector3(),
     bounces: 0,
     age: 0,
+    rimHit: false,
     swattable: false,
     swatted: false,
     sunk: false,
   },
   drag: { active: false, id: null, x0: 0, y0: 0, cx: 0, cy: 0, launchVel: new THREE.Vector3() },
   aiTimer: null,
+  resultAnim: { active: false, cur: 0, target: 0 },
+  victoryFw: { left: 0, timer: 0 },
+  starTimers: [],
 };
 
 const tmpV = new THREE.Vector3();
 const popups = [];
 const flyingStars = [];
+const screenBursts = [];
 
 let stageW = 390;
 let stageH = 694;
@@ -134,7 +152,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// -------- UI & JUICE HELPERS --------
+// -------- EXTREME JUICE & REWARD UI HELPERS --------
 function worldToScreen(wx, wy, wz) {
   tmpV.set(wx, wy, wz).project(camera);
   return {
@@ -148,17 +166,22 @@ function addPopup(wx, wy, wz, text, color = '#ffe552', scale = 1) {
   const padX = Math.min(stageW * 0.34, Math.max(76, text.length * 6.2 * scale));
   popups.push({
     x: Math.max(padX, Math.min(stageW - padX, p.x)),
-    y: Math.max(118, Math.min(stageH - 124, p.y)),
-    vy: -46,
+    y: Math.max(124, Math.min(stageH - 124, p.y)),
+    vy: -52,
     text,
     color,
     scale,
     life: 0,
-    ttl: 1.0,
+    ttl: 1.05,
   });
 }
 
-function spawnFlyingStars(wx, wy, wz, count = 8) {
+function addScreenBurst(wx, wy, wz, color = '#ffe04d', maxR = 76) {
+  const p = worldToScreen(wx, wy, wz);
+  screenBursts.push({ x: p.x, y: p.y, color, maxR, t: 0 });
+}
+
+function spawnFlyingStars(wx, wy, wz, count = 10) {
   const start = worldToScreen(wx, wy, wz);
   const sRect = scorePill.getBoundingClientRect();
   const stRect = stageEl.getBoundingClientRect();
@@ -166,26 +189,29 @@ function spawnFlyingStars(wx, wy, wz, count = 8) {
   const ty = sRect.top - stRect.top + sRect.height * 0.5;
   for (let i = 0; i < count; i++) {
     flyingStars.push({
-      x0: start.x + (Math.random() - 0.5) * 32,
-      y0: start.y + (Math.random() - 0.5) * 20,
-      cx: start.x + (Math.random() - 0.5) * 145,
-      cy: Math.min(start.y, ty) - 38 - Math.random() * 60,
+      x0: start.x + (Math.random() - 0.5) * 42,
+      y0: start.y + (Math.random() - 0.5) * 26,
+      cx: start.x + (Math.random() - 0.5) * 165,
+      cy: Math.min(start.y, ty) - 42 - Math.random() * 68,
       tx,
       ty,
-      t: -i * 0.045,
-      dur: 0.50 + Math.random() * 0.14,
+      t: -i * 0.036,
+      dur: 0.48 + Math.random() * 0.14,
       idx: i,
     });
   }
 }
 
-function showRewardBanner(text, cls = 'gold') {
+function showRewardMedal(icon, title, sub, pts = '', cls = 'gold') {
   const el = document.createElement('div');
-  el.className = `reward-banner ${cls}`;
-  el.textContent = text;
+  el.className = `reward-medal ${cls}`;
+  el.innerHTML =
+    `<span class="rm-ico">${icon}</span>` +
+    `<span class="rm-body"><span class="rm-title">${title}</span><span class="rm-sub">${sub}</span></span>` +
+    (pts ? `<span class="rm-pts">${pts}</span>` : '');
   rewardLayer.appendChild(el);
   while (rewardLayer.children.length > 2) rewardLayer.removeChild(rewardLayer.firstChild);
-  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1550);
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1850);
 }
 
 let calloutTimer = null;
@@ -194,7 +220,7 @@ function showCallout(text, cls = 'gold') {
   calloutEl.className = cls;
   void calloutEl.offsetWidth;
   if (calloutTimer) clearTimeout(calloutTimer);
-  calloutTimer = setTimeout(() => calloutEl.classList.add('hidden'), 1020);
+  calloutTimer = setTimeout(() => calloutEl.classList.add('hidden'), 1060);
 }
 
 function setCoach(msg) {
@@ -219,10 +245,14 @@ function placeBallAtTee() {
   state.ball.vel.set(0, 0, 0);
   state.ball.bounces = 0;
   state.ball.age = 0;
+  state.ball.rimHit = false;
   state.ball.swattable = false;
   state.ball.swatted = false;
   state.ball.sunk = false;
+  state.ballSquash = 0;
+  rooftop.ballTrail.clear();
   ballMesh.visible = true;
+  ballMesh.scale.setScalar(1);
   ballMesh.position.copy(state.ball.pos);
   ballMesh.material = isOnFire(state.turn) ? ballMatFire : ballMatNormal;
   swatBtn.classList.add('hidden');
@@ -246,27 +276,40 @@ function updateUI() {
   turnBadge.textContent = label;
   turnBadge.classList.toggle('rival', state.turn === 1);
 
-  fireTag.classList.toggle('hidden', !isOnFire(0));
+  const activeStreak = state.mode === '2p' ? state.streak[state.turn] : state.streak[0];
+  const onFireNow = activeStreak >= 2;
+  fireTag.classList.toggle('hidden', !onFireNow);
+  audio.setFireMode(onFireNow);
+
+  feverPip1.classList.toggle('lit', activeStreak >= 1);
+  feverPip2.classList.toggle('lit', activeStreak >= 2);
+  feverBar.classList.toggle('warming', activeStreak === 1);
+  feverBar.classList.toggle('on-fire', activeStreak >= 2);
+  if (activeStreak >= 2) {
+    feverLabel.textContent = `🔥 ON FIRE (${activeStreak}×)! CLEARS 2 CUPS + EXTRA SHOT!`;
+  } else if (activeStreak === 1) {
+    feverLabel.textContent = '1/2 HEATING UP — SINK 1 MORE FOR FIREBALL!';
+  } else {
+    feverLabel.textContent = 'SINK 2 IN A ROW FOR 🔥 FIREBALL!';
+  }
+
   shotBtns.forEach((b) => b.classList.toggle('active', b.dataset.shot === state.shotStyle));
 }
 
 // -------- TRAJECTORY PREVIEW & BALLISTICS --------
 function computeLaunchVelFromDrag(dxPx, dyPx) {
-  // Pull-down slingshot: dragging DOWN pulls ball back to shoot forward across table!
   const pullY = Math.max(18, Math.min(220, dyPx));
-  const power = (pullY - 18) / 182; // 0 .. 1.1
-  const dirZ = -getShooterSign(); // P1 shoots toward -Z, P2 shoots toward +Z
-  const dirX = getShooterSign();  // Mirror X smoothly when P2 orbits 180°!
+  const power = (pullY - 18) / 182;
+  const dirZ = -getShooterSign();
+  const dirX = getShooterSign();
   const aimX = THREE.MathUtils.clamp((-dxPx / 135) * 2.55, -2.6, 2.6) * dirX;
 
   if (state.shotStyle === 'bounce') {
-    // Crisp low bounce trajectory hitting mid-table (~z = 0..-0.6) and rebounding right into the cups!
     const speedZ = (5.4 + power * 4.4) * dirZ;
     const speedY = 2.0 + power * 1.1;
     const speedX = aimX * 0.92;
     return new THREE.Vector3(speedX, speedY, speedZ);
   }
-  // Smooth high direct swish arc over the table right into the cup rack!
   const speedZ = (4.8 + power * 3.85) * dirZ;
   const speedY = 6.2 + power * 3.45;
   const speedX = aimX * 0.85;
@@ -302,12 +345,19 @@ function simulatePreview(startPos, launchVel) {
 // -------- MATCH LIFECYCLE --------
 function resetMatch() {
   if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
+  state.starTimers.forEach((id) => clearTimeout(id));
+  state.starTimers.length = 0;
+
   cups.reset();
+  rooftop.ballTrail.clear();
   popups.length = 0;
   flyingStars.length = 0;
+  screenBursts.length = 0;
   rewardLayer.innerHTML = '';
   calloutEl.classList.add('hidden');
   resultPanel.classList.add('hidden');
+  scorePill.classList.remove('bump');
+  resultStars.forEach((el) => el.classList.remove('lit'));
   rooftop.updatePreview(false);
 
   state.turn = 0;
@@ -315,16 +365,24 @@ function resetMatch() {
   state.score = 0;
   state.displayScore = 0;
   state.streak = [0, 0];
+  state.bestStreak = 0;
   state.sinks = 0;
   state.swats = 0;
+  state.bounceSinks = 0;
+  state.goldSunk = false;
+  state.hitStop = 0;
   state.fx.fire = 0;
   state.fx.splash = 0;
+  state.fx.gold = 0;
+  state.resultAnim.active = false;
+  state.victoryFw.left = 0;
   cam.targetAngle = 0;
   cam.sideAngle = 0;
+  cam.zoom = 0;
 
   scoreVal.textContent = '0';
   placeBallAtTee();
-  setCoach('DRAG DOWN & RELEASE TO SINK RED CUPS!');
+  setCoach('DRAG DOWN & RELEASE TO SINK CUPS!');
   updateUI();
 }
 
@@ -345,104 +403,163 @@ function handOverTurn(keepTurn = false) {
     startAlexAITurn();
   } else {
     state.phase = 'aim';
-    const who = state.mode === '2p' ? `PLAYER ${state.turn + 1}` : (isOnFire(0) ? '🔥 ON FIRE!' : 'YOUR TURN');
-    setCoach(`${who}: DRAG DOWN & RELEASE — BOUNCE SHOTS CLEAR 2 CUPS!`);
+    const who = state.mode === '2p' ? `P${state.turn + 1}` : (isOnFire(0) ? '🔥 FIREBALL' : 'YOUR SHOT');
+    setCoach(`${who}: DRAG DOWN — BOUNCE CLEARS 2 CUPS!`);
   }
 }
 
 function finishMatch(winnerIdx) {
   state.phase = 'ended';
   ballMesh.visible = false;
+  rooftop.ballTrail.clear();
   swatBtn.classList.add('hidden');
   rooftop.updatePreview(false);
+
   const playerWon = state.mode === 'ai' ? winnerIdx === 0 : true;
   audio.victory(playerWon);
-  rooftop.burstConfetti(new THREE.Vector3(0, 1.5, 0), 95);
+  rooftop.burstConfetti(new THREE.Vector3(0, 1.6, -1.2), 115);
 
-  if (playerWon) state.score += 1000;
+  if (playerWon) {
+    state.score += 1000;
+    state.fx.gold = 0.9;
+    state.victoryFw.left = 4;
+    state.victoryFw.timer = 0.05;
+  }
+
+  // Dynamic 1–3 Star Rating + MVP Title Ribbon!
+  const starsEarned = playerWon
+    ? ((state.bestStreak >= 2 || state.bounceSinks >= 1 || state.swats >= 1 || state.goldSunk || state.score >= 2500) ? 3 : 2)
+    : (state.sinks >= 3 ? 2 : 1);
+
+  let mvpTitle = '🎯 ROOFTOP SHARPSHOOTER';
+  if (!playerWon) mvpTitle = '🏓 READY FOR REMATCH';
+  else if (state.swats >= 1) mvpTitle = '✋ SWAT BLOCK KING';
+  else if (state.bounceSinks >= 1) mvpTitle = '⚡ BOUNCE ×2 MASTER';
+  else if (state.bestStreak >= 3) mvpTitle = '🔥 UNSTOPPABLE LEGEND';
+  else if (state.goldSunk) mvpTitle = '⭐ GOLDEN CUP HUNTER';
 
   if (state.mode === 'ai') {
     resultEmblem.textContent = playerWon ? '🏆' : '🥤';
     resultTitle.textContent = playerWon ? 'ROOFTOP CHAMP!' : 'ALEX WINS!';
-    resultSub.textContent = playerWon ? 'ALL 6 RED CUPS CLEARED · +1000 BONUS!' : 'REMATCH ON THE ROOFTOP — TRY BOUNCE ×2!';
+    resultSub.textContent = playerWon ? 'ALL 6 RED CUPS CLEARED · +1000 BONUS!' : 'TRY BOUNCE ×2 OR SWAT ALEX ON REMATCH!';
   } else {
     resultEmblem.textContent = '🏆';
     resultTitle.textContent = `PLAYER ${winnerIdx + 1} WINS!`;
     resultSub.textContent = `PLAYER ${winnerIdx + 1} CLEARED EVERY CUP ON THE TABLE!`;
   }
 
-  resScore.textContent = String(state.score);
+  resultMvp.textContent = mvpTitle;
   resSinks.textContent = String(state.sinks);
   resSwats.textContent = String(state.swats);
+  resScore.textContent = '0';
+  state.resultAnim = { active: true, cur: 0, target: state.score };
+
+  resultStars.forEach((el) => el.classList.remove('lit'));
   resultPanel.classList.remove('hidden');
+
+  for (let i = 0; i < starsEarned; i++) {
+    const tid = setTimeout(() => {
+      resultStars[i].classList.add('lit');
+      audio.starStamp(i);
+    }, 260 + i * 240);
+    state.starTimers.push(tid);
+  }
 }
 
 // -------- CUP SINK & SWAT BLOCK RESOLUTION --------
 function handleCupSink(cup) {
   state.ball.sunk = true;
   ballMesh.visible = false;
+  rooftop.ballTrail.clear();
   swatBtn.classList.add('hidden');
 
   const actor = state.turn;
   const isHuman = state.mode === '2p' || actor === 0;
   const wasBounce = state.ball.bounces >= 1;
+  const wasRim = state.ball.rimHit;
   const wasFire = isOnFire(actor);
-  const sinkPos = new THREE.Vector3(cup.x, CUP_H + 0.1, cup.z);
+  const sinkPos = new THREE.Vector3(cup.x, CUP_H + 0.12, cup.z);
+
+  const isJackpot = cup.isGold || wasBounce || wasFire || wasRim;
+  state.hitStop = isJackpot ? 0.054 : 0.036;
+  cam.zoom = isJackpot ? 1.15 : 0.62;
+  cam.focus.copy(sinkPos);
+  cam.shake = Math.max(cam.shake, isJackpot ? 0.38 : 0.20);
 
   cups.popCup(cup);
-  rooftop.spawnCupSplash(sinkPos, cup.isGold ? '#ffe45e' : (cup.side === 'enemy' ? '#ffd94a' : '#ff6e96'), cup.isGold || wasFire);
-  state.streak[actor]++;
-  audio.cupSplash(state.streak[actor], cup.isGold || wasBounce);
-  cam.shake = Math.max(cam.shake, wasBounce || cup.isGold ? 0.34 : 0.18);
-  state.fx.splash = 0.72;
+  rooftop.spawnCupSplash(sinkPos, cup.isGold ? '#ffe45e' : (cup.side === 'enemy' ? '#ffd94a' : '#ff6e96'), isJackpot);
+  addScreenBurst(sinkPos.x, sinkPos.y, sinkPos.z, cup.isGold ? '#ffe04d' : (wasBounce ? '#ffae24' : '#74f8ff'), isJackpot ? 94 : 62);
 
-  let extraCleared = 0;
+  state.streak[actor]++;
+  if (isHuman) state.bestStreak = Math.max(state.bestStreak, state.streak[actor]);
+  audio.cupSplash(state.streak[actor], isJackpot);
+  state.fx.splash = 0.78;
+
   // REAL PARTY RULE: BOUNCE SHOT OR FIREBALL CLEARS A 2ND NEIGHBOR CUP!!
+  let extraCleared = 0;
   if (wasBounce || wasFire) {
     const neighbor = cups.getNearestAlive(cup.side, cup.x, cup.z, cup);
     if (neighbor) {
       extraCleared = 1;
       cups.popCup(neighbor);
-      rooftop.spawnCupSplash(new THREE.Vector3(neighbor.x, CUP_H + 0.1, neighbor.z), '#ffe45e', true);
+      const nPos = new THREE.Vector3(neighbor.x, CUP_H + 0.12, neighbor.z);
+      rooftop.spawnCupSplash(nPos, '#ffe45e', true);
+      addScreenBurst(nPos.x, nPos.y, nPos.z, '#ffe45e', 72);
     }
   }
 
   let keepTurn = false;
   if (isHuman) {
     state.sinks += 1 + extraCleared;
-    const base = cup.isGold ? 600 : wasBounce ? 500 : 250;
-    const pts = base + extraCleared * 250;
+    if (wasBounce) state.bounceSinks++;
+    if (cup.isGold) state.goldSunk = true;
+
+    const base = cup.isGold ? 600 : wasBounce ? 500 : wasRim ? 450 : 250;
+    const pts = base + extraCleared * 250 + (state.streak[actor] >= 2 ? 150 : 0);
     state.score += pts;
-    spawnFlyingStars(sinkPos.x, sinkPos.y, sinkPos.z, cup.isGold || wasBounce ? 12 : 7);
-    const label = cup.isGold ? 'GOLD CUP!!' : wasBounce ? 'BOUNCE ×2!!' : wasFire ? 'FIRE SPLASH!!' : 'SPLASH!';
-    addPopup(sinkPos.x, sinkPos.y + 0.45, sinkPos.z, `${label} +${pts}`, cup.isGold ? '#ffe45e' : '#ffffff', cup.isGold || wasBounce ? 1.2 : 1.05);
+
+    spawnFlyingStars(sinkPos.x, sinkPos.y, sinkPos.z, isJackpot ? 15 : 9);
+    const label = cup.isGold ? 'GOLD CUP!!' : wasBounce ? 'BOUNCE ×2!!' : wasRim ? 'RIM-IN!!' : wasFire ? 'FIRE SPLASH!!' : 'SPLASH!';
+    addPopup(sinkPos.x, sinkPos.y + 0.45, sinkPos.z, `${label} +${pts}`, cup.isGold || wasBounce ? '#ffe45e' : '#ffffff', isJackpot ? 1.24 : 1.06);
+
+    // Celebratory 3D Aerial Rooftop Firework on every big shot!
+    if (isJackpot || state.streak[actor] >= 2) {
+      state.fx.gold = 0.85;
+      rooftop.spawnRooftopFirework(THREE.MathUtils.clamp(sinkPos.x * 1.6, -3.2, 3.2), 3.3 + Math.random() * 0.9, -10.2);
+      audio.fireworkPop();
+    }
+
+    if (cup.isGold) {
+      keepTurn = true;
+      state.fx.fire = 0.85;
+      showCallout('GOLDEN CUP!!', 'gold');
+      showRewardMedal('⭐', 'GOLDEN STAR JACKPOT!', 'BONUS SHOT EARNED', `+${pts}`, 'gold');
+    } else if (wasBounce) {
+      showCallout('BOUNCE ×2!!', 'gold');
+      showRewardMedal('⚡', 'DOUBLE BOUNCE CLEAR!', extraCleared ? '2 CUPS WIPED AT ONCE' : 'TRICK BOUNCE SINK', `+${pts}`, 'gold');
+    } else if (wasRim) {
+      showCallout('TRICK RIM-IN!!', 'gold');
+      showRewardMedal('🎩', 'LUCKY RIM BOUNCE!', 'CORKSCREW DROP-IN', `+${pts}`, 'trick');
+    } else if (state.streak[actor] === 2) {
+      keepTurn = true;
+      state.fx.fire = 0.9;
+      showCallout('ON FIRE!!', 'gold');
+      showRewardMedal('🔥', 'HEATING UP — 2 IN A ROW!', 'FIREBALL ACTIVE + SHOOT AGAIN', `+${pts}`, 'fire');
+    } else if (state.streak[actor] >= 3) {
+      keepTurn = true;
+      state.fx.fire = 1.0;
+      showCallout('UNSTOPPABLE!!', 'gold');
+      showRewardMedal('👑', `${state.streak[actor]}× ROOFTOP STREAK!`, 'CLEARING 2 CUPS PER SHOT', `+${pts}`, 'fire');
+    } else {
+      showCallout('SPLASH!!', 'cyan');
+    }
   } else {
     addPopup(sinkPos.x, sinkPos.y + 0.45, sinkPos.z, wasBounce ? 'ALEX: BOUNCE ×2!' : 'ALEX SANK ONE!', '#ff8494', 1.05);
-  }
-
-  if (cup.isGold) {
-    keepTurn = true;
-    state.fx.fire = 0.8;
-    showCallout('GOLDEN CUP!!', 'gold');
-    showRewardBanner('⭐ GOLDEN STAR CUP! BONUS POINTS & EXTRA SHOT!', 'gold');
-  } else if (wasBounce) {
-    showCallout('BOUNCE ×2!!', 'gold');
-    showRewardBanner('⚡ BOUNCE SHOT! CLEARED 2 CUPS AT ONCE!', 'gold');
-  } else if (state.streak[actor] === 2) {
-    keepTurn = true;
-    state.fx.fire = 0.85;
-    showCallout('ON FIRE!!', 'gold');
-    showRewardBanner('🔥 2 IN A ROW! HEATING UP — SHOOT AGAIN!', 'gold');
-  } else if (state.streak[actor] >= 3) {
-    keepTurn = true;
-    state.fx.fire = 0.95;
-    showCallout('UNSTOPPABLE!!', 'gold');
-  } else {
-    showCallout('SPLASH!!', 'cyan');
+    showCallout(wasBounce ? 'ALEX BOUNCE!' : 'ALEX SCORES!', 'red');
   }
 
   updateUI();
-  setTimeout(() => handOverTurn(keepTurn), 1050);
+  setTimeout(() => handOverTurn(keepTurn), 1080);
 }
 
 function attemptSwatBlock() {
@@ -452,35 +569,36 @@ function attemptSwatBlock() {
   state.ball.swattable = false;
   swatBtn.classList.add('hidden');
 
-  // Send Rival's bounced ping-pong ball flying dramatically off the rooftop!!
-  state.ball.vel.set((Math.random() < 0.5 ? -1 : 1) * 9.5, 6.5, -8.5);
+  state.ball.vel.set((Math.random() < 0.5 ? -1 : 1) * 10.2, 6.8, -9.2);
   state.swats++;
   state.score += 400;
   state.streak[1] = 0;
-  cam.shake = 0.36;
-  state.fx.splash = 0.85;
+  state.hitStop = 0.056;
+  cam.shake = 0.42;
+  state.fx.splash = 0.95;
   audio.swatBlock();
-  rooftop.spawnBounceRipple(state.ball.pos.x, state.ball.pos.z, '#54f0ff');
-  spawnFlyingStars(state.ball.pos.x, state.ball.pos.y, state.ball.pos.z, 10);
-  addPopup(state.ball.pos.x, state.ball.pos.y + 0.5, state.ball.pos.z, 'DENIED!! +400', '#74f8ff', 1.25);
+
+  rooftop.spawnShockwave3D(state.ball.pos, '#54f0ff', 3.4);
+  rooftop.spawnBounceImpact(state.ball.pos.x, state.ball.pos.z, '#54f0ff');
+  addScreenBurst(state.ball.pos.x, state.ball.pos.y, state.ball.pos.z, '#54f0ff', 98);
+  spawnFlyingStars(state.ball.pos.x, state.ball.pos.y, state.ball.pos.z, 13);
+  addPopup(state.ball.pos.x, state.ball.pos.y + 0.5, state.ball.pos.z, 'DENIED!! +400', '#74f8ff', 1.28);
   showCallout('SWAT BLOCK!!', 'cyan');
-  showRewardBanner('✋ BOUNCE SHOT SWATTED OFF THE ROOFTOP! +400', 'swat');
+  showRewardMedal('✋', 'SWAT DENIED!', 'BOUNCE SHOT SENT FLYING', '+400', 'swat');
   updateUI();
 }
 
 // -------- EXPRESSIVE RIVAL AI ("ALEX") --------
 function startAlexAITurn() {
   state.phase = 'aiThink';
-  setCoach("ALEX IS LINING UP A SHOT — WATCH FOR A BOUNCE TO SWAT!");
+  setCoach('ALEX IS AIMING — WATCH TO SWAT A BOUNCE!');
   updateUI();
 
   state.aiTimer = setTimeout(() => {
     const targets = cups.getAliveCups('player');
     if (!targets.length) { finishMatch(1); return; }
     const pick = targets[Math.floor(Math.random() * targets.length)];
-    // 55% chance ALEX attempts an exciting BOUNCE shot (giving player the thrilling SWAT BLOCK reflex moment!)
-    const tryBounce = Math.random() < 0.55;
-    // Balanced fun accuracy (sinks ~45% of un-swatted shots, misses/rims others cleanly!)
+    const tryBounce = Math.random() < 0.58;
     const missOffset = Math.random() < 0.45 ? (Math.random() < 0.5 ? -0.45 : 0.45) : (Math.random() - 0.5) * 0.16;
     const tx = pick.x + missOffset;
     const tz = pick.z + (Math.random() - 0.5) * 0.14;
@@ -488,7 +606,6 @@ function startAlexAITurn() {
 
     let vel;
     if (tryBounce) {
-      // Aim to bounce around mid-table (z ≈ -0.25) toward player's cup!
       const t1 = 0.48;
       const bx = (start.x + tx) * 0.5;
       const bz = -0.35;
@@ -496,7 +613,7 @@ function startAlexAITurn() {
       const vz = (bz - start.z) / t1;
       const vy = (TABLE_Y + BALL_R - start.y - 0.5 * GRAVITY * t1 * t1) / t1;
       vel = new THREE.Vector3(vx, vy, vz);
-      setCoach('⚡ ALEX BOUNCE SHOT — TAP TO SWAT AFTER IT BOUNCES!!');
+      setCoach('⚡ BOUNCE INCOMING — TAP TO SWAT IT!!');
     } else {
       const dur = 0.92;
       const vx = (tx - start.x) / dur;
@@ -508,7 +625,7 @@ function startAlexAITurn() {
     state.ball.vel.copy(vel);
     state.phase = 'flying';
     audio.flick(isOnFire(1));
-  }, 880);
+  }, 850);
 }
 
 // -------- POINTER & UI CONTROLS --------
@@ -532,7 +649,6 @@ stageEl.addEventListener('pointerdown', (e) => {
   state.drag.cy = e.clientY;
   stageEl.setPointerCapture?.(e.pointerId);
 
-  // Instant gentle preview even on initial press
   state.drag.launchVel.copy(computeLaunchVelFromDrag(0, 105));
   const sim = simulatePreview(state.ball.pos, state.drag.launchVel);
   rooftop.updatePreview(true, sim.pts, sim.bouncePt, isOnFire(state.turn));
@@ -544,7 +660,6 @@ stageEl.addEventListener('pointermove', (e) => {
   state.drag.cy = e.clientY;
   const dx = state.drag.cx - state.drag.x0;
   const dy = state.drag.cy - state.drag.y0;
-  // Support pulling DOWN (classic slingshot) — if user starts dragging slightly upward, keep comfortable baseline power
   const pullY = dy > 10 ? dy : 105;
   state.drag.launchVel.copy(computeLaunchVelFromDrag(dx, pullY));
   const sim = simulatePreview(state.ball.pos, state.drag.launchVel);
@@ -577,8 +692,8 @@ shotBtns.forEach((btn) => {
     state.shotStyle = btn.dataset.shot;
     updateUI();
     setCoach(state.shotStyle === 'bounce'
-      ? '⚡ BOUNCE ×2 MODE: BOUNCE OFF THE TABLE TO CLEAR 2 CUPS!'
-      : '🎯 DIRECT ARC MODE: DRAG DOWN & RELEASE TO SWISH A CUP!');
+      ? '⚡ BOUNCE ×2: BOUNCE TABLE TO CLEAR 2 CUPS!'
+      : '🎯 DIRECT ARC: DRAG DOWN TO SWISH A CUP!');
   });
 });
 
@@ -588,7 +703,13 @@ modeBtn.addEventListener('click', () => {
   modeLabel.textContent = state.mode === 'ai' ? 'VS AI' : '2P PARTY';
   modeBtn.classList.toggle('p2', state.mode === '2p');
   resetMatch();
-  showRewardBanner(state.mode === '2p' ? '🎉 2P PASS & PLAY — CAMERA ROTATES EACH TURN!' : '🏓 VS ALEX AI DUEL!', 'gold');
+  showRewardMedal(
+    state.mode === '2p' ? '🎉' : '🏓',
+    state.mode === '2p' ? '2P PASS & PLAY!' : 'VS ALEX AI DUEL!',
+    state.mode === '2p' ? 'CAMERA ROTATES EVERY TURN' : 'SWAT ALEX BOUNCE SHOTS',
+    '',
+    'gold'
+  );
 });
 
 soundBtn.addEventListener('click', () => {
@@ -609,7 +730,7 @@ replayBtn.addEventListener('click', () => {
 function draw2DOverlay(dt) {
   fxCtx.clearRect(0, 0, stageW, stageH);
 
-  // Subtle pull-back elastic drag cue on screen
+  // Crisp pull-back elastic drag cue
   if (state.drag.active) {
     const rect = stageEl.getBoundingClientRect();
     const x0 = state.drag.x0 - rect.left;
@@ -618,7 +739,7 @@ function draw2DOverlay(dt) {
     const cy = state.drag.cy - rect.top;
     if (Math.hypot(cx - x0, cy - y0) > 10) {
       fxCtx.save();
-      fxCtx.strokeStyle = state.shotStyle === 'bounce' ? 'rgba(255, 196, 40, 0.9)' : 'rgba(255, 255, 255, 0.9)';
+      fxCtx.strokeStyle = state.shotStyle === 'bounce' ? 'rgba(255, 198, 42, 0.92)' : 'rgba(255, 255, 255, 0.92)';
       fxCtx.lineWidth = 4;
       fxCtx.setLineDash([7, 6]);
       fxCtx.beginPath();
@@ -638,7 +759,24 @@ function draw2DOverlay(dt) {
     }
   }
 
-  // Flying golden stars into score pill
+  // Radiant expanding 2D impact bursts on cup sinks & SWATs!
+  for (let i = screenBursts.length - 1; i >= 0; i--) {
+    const b = screenBursts[i];
+    b.t += dt * 2.6;
+    if (b.t >= 1) { screenBursts.splice(i, 1); continue; }
+    const ease = 1 - Math.pow(1 - b.t, 3);
+    const r = 10 + ease * b.maxR;
+    fxCtx.save();
+    fxCtx.globalAlpha = (1 - b.t) * 0.85;
+    fxCtx.strokeStyle = b.color;
+    fxCtx.lineWidth = (1 - b.t) * 7 + 1.5;
+    fxCtx.beginPath();
+    fxCtx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    fxCtx.stroke();
+    fxCtx.restore();
+  }
+
+  // Flying golden stars with sparkling tails into score pill!
   for (let i = flyingStars.length - 1; i >= 0; i--) {
     const s = flyingStars[i];
     s.t += dt / s.dur;
@@ -649,6 +787,8 @@ function draw2DOverlay(dt) {
       scorePill.classList.remove('bump');
       void scorePill.offsetWidth;
       scorePill.classList.add('bump');
+      clearTimeout(scorePill._bt);
+      scorePill._bt = setTimeout(() => scorePill.classList.remove('bump'), 230);
       continue;
     }
     const u = 1 - s.t;
@@ -656,13 +796,15 @@ function draw2DOverlay(dt) {
     const y = u * u * s.y0 + 2 * u * s.t * s.cy + s.t * s.t * s.ty;
     fxCtx.save();
     fxCtx.translate(x, y);
-    fxCtx.rotate(s.t * 6);
-    fxCtx.fillStyle = '#ffe04d';
-    fxCtx.strokeStyle = '#18344c';
+    fxCtx.rotate(s.t * 7);
+    const sc = 0.85 + Math.sin(s.t * Math.PI) * 0.42;
+    fxCtx.scale(sc, sc);
+    fxCtx.fillStyle = '#ffe24d';
+    fxCtx.strokeStyle = '#142b40';
     fxCtx.lineWidth = 2.2;
     fxCtx.beginPath();
     for (let k = 0; k < 10; k++) {
-      const r = k % 2 === 0 ? 8.5 : 4;
+      const r = k % 2 === 0 ? 9 : 4.2;
       const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
       if (k === 0) fxCtx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
       else fxCtx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
@@ -673,7 +815,7 @@ function draw2DOverlay(dt) {
     fxCtx.restore();
   }
 
-  // Crisp navy-stroked floating popups
+  // Crisp navy-stroked floating score popups
   for (let i = popups.length - 1; i >= 0; i--) {
     const p = popups[i];
     p.life += dt;
@@ -681,7 +823,7 @@ function draw2DOverlay(dt) {
     const k = p.life / p.ttl;
     p.y += p.vy * dt * (1 - k * 0.55);
     const alpha = k > 0.72 ? (1 - k) / 0.28 : 1;
-    const pop = k < 0.16 ? 0.72 + (k / 0.16) * 0.38 : 1.0;
+    const pop = k < 0.16 ? 0.68 + (k / 0.16) * 0.44 : 1.0;
 
     fxCtx.save();
     fxCtx.globalAlpha = Math.max(0, alpha);
@@ -703,17 +845,49 @@ let totalTime = 0;
 
 function tick(now) {
   requestAnimationFrame(tick);
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+
+  // Crisp Hit-Stop Impact Freeze-Frame!
+  if (state.hitStop > 0) {
+    state.hitStop = Math.max(0, state.hitStop - rawDt);
+    postfx.render(scene, camera, state.fx, reducedMotion);
+    draw2DOverlay(rawDt * 0.25);
+    return;
+  }
+
+  const dt = rawDt;
   totalTime += dt;
 
-  state.fx.fire = Math.max(0, state.fx.fire - dt * 1.1);
-  state.fx.splash = Math.max(0, state.fx.splash - dt * 1.8);
-  cam.shake = Math.max(0, cam.shake - dt * 1.7);
+  state.fx.fire = Math.max(0, state.fx.fire - dt * 1.0);
+  state.fx.splash = Math.max(0, state.fx.splash - dt * 1.65);
+  state.fx.gold = Math.max(0, state.fx.gold - dt * 1.15);
+  cam.shake = Math.max(0, cam.shake - dt * 1.75);
+  cam.zoom = Math.max(0, cam.zoom - dt * 1.85);
+  state.ballSquash = Math.max(0, state.ballSquash - dt * 7.5);
 
   if (state.displayScore < state.score) {
-    state.displayScore = Math.min(state.score, state.displayScore + Math.max(12, Math.ceil((state.score - state.displayScore) * dt * 12)));
+    state.displayScore = Math.min(state.score, state.displayScore + Math.max(14, Math.ceil((state.score - state.displayScore) * dt * 13)));
     scoreVal.textContent = String(state.displayScore);
+  }
+
+  if (state.resultAnim.active) {
+    const r = state.resultAnim;
+    r.cur = Math.min(r.target, r.cur + Math.max(24, Math.ceil((r.target - r.cur) * dt * 7.5)));
+    resScore.textContent = String(r.cur);
+    if (r.cur >= r.target) r.active = false;
+  }
+
+  // Victory Aerial Fireworks Show over the Santorini Coastal Sky!
+  if (state.victoryFw.left > 0) {
+    state.victoryFw.timer -= dt;
+    if (state.victoryFw.timer <= 0) {
+      state.victoryFw.left--;
+      state.victoryFw.timer = 0.42;
+      const fx = (Math.random() - 0.5) * 6.8;
+      const fy = 3.2 + Math.random() * 1.8;
+      rooftop.spawnRooftopFirework(fx, fy, -10.5);
+    }
   }
 
   // Substepped 3D Ping-Pong Ball Physics!
@@ -728,7 +902,6 @@ function tick(now) {
       b.vel.y += GRAVITY * sdt;
       b.pos.addScaledVector(b.vel, sdt);
 
-      // Authentic elastic ping-pong bounce on the teal tabletop!
       const onTable = Math.abs(b.pos.x) < TABLE_W * 0.5 && Math.abs(b.pos.z) < TABLE_L * 0.5;
       if (onTable && b.pos.y <= TABLE_Y + BALL_R && b.vel.y < 0) {
         b.pos.y = TABLE_Y + BALL_R;
@@ -737,25 +910,34 @@ function tick(now) {
         b.vel.x *= 0.96;
         b.vel.z *= 0.96;
         b.bounces++;
+        state.ballSquash = 1.0;
         audio.pingPongBounce(Math.min(1, speed / 9));
-        rooftop.spawnBounceRipple(b.pos.x, b.pos.z, b.bounces === 1 ? '#ffe45e' : '#ffffff');
+        rooftop.spawnBounceImpact(b.pos.x, b.pos.z, b.bounces === 1 ? '#ffe45e' : '#ffffff');
 
-        // Enable thrilling SWAT BLOCK window if ALEX bounced a shot on the table!
         if (state.mode === 'ai' && state.turn === 1 && !b.swatted && b.bounces === 1) {
           b.swattable = true;
           swatBtn.classList.remove('hidden');
         }
       }
 
-      // Cup sink / rim rattle / wall bounce check!
       const hit = cups.testBallCollision(b.pos, b.vel, BALL_R, targetSide);
       if (hit) {
         if (hit.type === 'sink') {
           handleCupSink(hit.cup);
           break;
         } else if (hit.type === 'rim') {
+          b.rimHit = true;
+          state.ballSquash = 0.7;
+          cam.shake = Math.max(cam.shake, 0.10);
           audio.rimClack();
+          for (let k = 0; k < 7; k++) {
+            const a = (k / 7) * Math.PI * 2;
+            rooftop.sparkPool.spawn(b.pos, new THREE.Vector3(Math.cos(a) * 1.8, 1.5, Math.sin(a) * 1.8), {
+              ttl: 0.30, grav: -7, size0: 0.22, size1: 0.02, color: '#ffffff', alpha: 0.95,
+            });
+          }
         } else if (hit.type === 'wall') {
+          state.ballSquash = 0.55;
           audio.pingPongBounce(0.5);
         }
       }
@@ -763,23 +945,29 @@ function tick(now) {
 
     if (!b.sunk) {
       ballMesh.position.copy(b.pos);
-      ballMesh.rotation.x += b.vel.z * dt * 2.5;
-      ballMesh.rotation.z -= b.vel.x * dt * 2.5;
+      const sq = state.ballSquash;
+      ballMesh.scale.set(1 + sq * 0.38, Math.max(0.62, 1 - sq * 0.36), 1 + sq * 0.38);
+      ballMesh.rotation.x += b.vel.z * dt * 2.6;
+      ballMesh.rotation.z -= b.vel.x * dt * 2.6;
 
-      // Blazing spark trail when ON FIRE!
-      if (isOnFire(state.turn) && Math.random() < dt * 45) {
-        rooftop.sparkPool.spawn(b.pos, new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.5, (Math.random() - 0.5) * 0.8), {
-          ttl: 0.25, grav: 0.5, size0: 0.28, size1: 0.04, color: '#ff9628', alpha: 0.95,
+      // Smooth Luminous 3D Ribbon Trail!
+      const trailCol = b.swatted ? '#68f8ff' : (isOnFire(state.turn) ? '#ff7c24' : (b.bounces > 0 ? '#ffe45e' : '#ffffff'));
+      rooftop.ballTrail.push(b.pos, trailCol);
+
+      if (isOnFire(state.turn) && Math.random() < dt * 52) {
+        rooftop.sparkPool.spawn(b.pos, new THREE.Vector3((Math.random() - 0.5) * 0.9, 0.55, (Math.random() - 0.5) * 0.9), {
+          ttl: 0.28, grav: 0.5, size0: 0.30, size1: 0.04, color: '#ff9628', alpha: 0.96,
         });
       }
 
-      // Out-of-bounds / missed shot cleanup
       if (b.pos.y < -1.8 || b.age > 2.6 || Math.abs(b.pos.z) > 8.5 || Math.abs(b.pos.x) > 6.5) {
         b.sunk = true;
         ballMesh.visible = false;
+        rooftop.ballTrail.clear();
         swatBtn.classList.add('hidden');
         if (!b.swatted) {
           state.streak[state.turn] = 0;
+          updateUI();
           if (state.turn === 0 || state.mode === '2p') {
             addPopup(0, 1.2, -2.5 * getShooterSign(), 'SO CLOSE!', '#ffffff', 0.95);
           }
@@ -788,9 +976,9 @@ function tick(now) {
       }
     }
   } else if (state.phase === 'aim') {
-    // Gentle ready bob on tee ball
+    ballMesh.scale.setScalar(1);
     ballMesh.position.set(0, 1.56 + Math.sin(totalTime * 3.8) * 0.045, getShooterSign() * 4.48);
-    ballMesh.rotation.y += dt * 0.9;
+    ballMesh.rotation.set(0.58, totalTime * 0.9, 0.32);
   }
 
   // Ball ground contact shadow directly on tabletop
@@ -804,18 +992,24 @@ function tick(now) {
   }
 
   cups.update(dt);
-  rooftop.update(dt);
+  rooftop.update(dt, camera);
 
-  // Smooth Camera Orbit (rotates 180° in 2P mode + crisp shake on splashes/swats!)
+  // Smooth Camera Orbit + Subtle Zoom Punch toward sunk cup + Shake!
   cam.sideAngle += (cam.targetAngle - cam.sideAngle) * Math.min(1, dt * 5.2);
   const sx = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake * 0.36 : 0;
   const sy = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake * 0.28 : 0;
+  const zoomPull = cam.zoom * 0.65;
+  const effDist = cam.dist - zoomPull;
   camera.position.set(
-    Math.sin(cam.sideAngle) * cam.dist + sx,
-    cam.height + sy,
-    Math.cos(cam.sideAngle) * cam.dist
+    Math.sin(cam.sideAngle) * effDist + sx + cam.focus.x * cam.zoom * 0.10,
+    cam.height - zoomPull * 0.22 + sy,
+    Math.cos(cam.sideAngle) * effDist
   );
-  camera.lookAt(0, 0.35, -Math.cos(cam.sideAngle) * 0.85);
+  camera.lookAt(
+    cam.focus.x * cam.zoom * 0.12,
+    0.35 + cam.zoom * 0.06,
+    -Math.cos(cam.sideAngle) * 0.85 + cam.focus.z * cam.zoom * 0.12
+  );
 
   postfx.render(scene, camera, state.fx, reducedMotion);
   draw2DOverlay(dt);
